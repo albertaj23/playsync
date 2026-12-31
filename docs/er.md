@@ -94,7 +94,7 @@ Session deletion is `RESTRICT` (the FK default), so a device or song that has se
 
 **Why the audit log has no foreign keys.** An audit log should survive deletes of the rows it describes, and appending to it should never block on, or take locks on, parent rows. With FKs, every event insert would take an `S,REC_NOT_GAP` lock on the parent device and session rows. The trade-off is that the DB doesn't guarantee referential integrity for events. The application writes them in the same transaction as the change they describe.
 
-**DEVICE as a weak entity (the road not taken).** A device is naturally identified by its owner plus its name, `(account, device_name)`, which is a partial key. That makes DEVICE a candidate weak entity, with ACCOUNT as its identifying owner. We give it a surrogate key `device_id` instead (short FK in sessions and events, stable if a device is renamed) and keep `(account_id, device_name)` as a declared candidate key, `uq_device_account_name`.
+**DEVICE as a weak entity (the road not taken).** A device is naturally identified by its owner plus its name, `(account, device_name)`, which is a partial key. That makes DEVICE a candidate weak entity, with ACCOUNT as its identifying owner. It gets a surrogate key `device_id` instead (short FK in sessions and events, stable if a device is renamed) and `(account_id, device_name)` stays a declared candidate key, `uq_device_account_name`.
 
 **Generated column relies on NULL semantics.** `active_account_id` is `account_id` while the session is `PLAYING` and `NULL` otherwise. InnoDB UNIQUE indexes allow any number of NULLs, so the optional index `uq_one_active_per_account` means "at most one PLAYING row per account". This is a declarative encoding of `max_streams = 1` and is not created by default. It can't express "≤ N" (PLAN.md §2 item 7).
 
@@ -124,7 +124,7 @@ Standard options for mapping a specialization to relations (Elmasri & Navathe, o
 | Option | Relations produced | Fits here? |
 |---|---|---|
 | **8A** Superclass plus one relation per subclass | `DEVICE(device_id, …)`, `MOBILE(device_id → DEVICE, …)`, … | Works for any specialization. Would be empty tables here, since the subclasses have no specific attributes, and every "what kind is it?" query would need 4 joins. |
-| **8B** Subclass relations only | `DESKTOP(device_id, account_id, …)`, `MOBILE(…)`, … | Only valid for total + disjoint (which we are), but uniqueness of `device_name` per account and FKs *to* a device would have to span 4 tables. Rejected. |
+| **8B** Subclass relations only | `DESKTOP(device_id, account_id, …)`, `MOBILE(…)`, … | Only valid for total + disjoint (true here), but uniqueness of `device_name` per account and FKs *to* a device would have to span 4 tables. Rejected. |
 | **8C** Single relation with one type attribute ✔ | `DEVICE(…, device_type)` | **Chosen.** Disjoint specialization, no subclass-specific attributes, so no NULL waste. The ENUM enforces disjointness and NOT NULL enforces totality. |
 | **8D** Single relation with a Boolean flag per subclass | `DEVICE(…, is_desktop, is_mobile, …)` | Meant for *overlapping* specializations. Would allow illegal combinations (two flags true) without extra CHECKs. |
 

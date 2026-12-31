@@ -1,6 +1,6 @@
 # UI voice guide (friendly pages)
 
-Friendly pages (Home, My devices, Device, Stress test): second person, short sentences, verbs first, no jargon (no lease, session, 409/410, HTTP, strategy identifiers), celebrate small wins, be kind in failures, never blame the user, at most one emoji per message and only where it adds meaning.
+Friendly pages (Home, My devices, Device, Stress test, Simulation): second person, short sentences, verbs first, no jargon (no lease, session, 409/410, HTTP, strategy identifiers), celebrate small wins, be kind in failures, never blame the user, at most one emoji per message and only where it adds meaning.
 Stats for nerds stays technical and calm: monospace, precise terms, no playful copy.
 
 | Instead of | Say |
@@ -12,9 +12,8 @@ Stats for nerds stays technical and calm: monospace, precise terms, no playful c
 | Loading… | Warming up the speakers… |
 | 409 BUSY | Another experiment is running. Try again in a moment ⏳ |
 
-Motion rules (see `web/src/lib/motion.ts`): anime.js for anything we author, `motion` only inside vendored Watermelon components, never both on one element; every preset is a no-op under prefers-reduced-motion; content is visible by default (animations only add motion).
-Theme rules: use `stone-*`, `fg/N` overlays and `violet-*` (= brand coral) so both themes work; never `bg-white/N`, `text-white` or Tailwind `zinc-*` in our own files (Watermelon files keep their own `dark:` variants).
-
+Motion rules (see `web/src/lib/motion.ts`): anime.js for all motion written for this project, `motion` only inside vendored Watermelon components, never both on one element; every preset is a no-op under prefers-reduced-motion; content is visible by default (animations only add motion).
+Theme rules: use `stone-*`, `fg/N` overlays and `violet-*` (= brand coral) so both themes work; never `bg-white/N`, `text-white` or Tailwind `zinc-*` in project files (Watermelon files keep their own `dark:` variants).
 
 ## Chapters and stories (phase-nav-ux)
 
@@ -22,5 +21,5 @@ Theme rules: use `stone-*`, `fg/N` overlays and `violet-*` (= brand coral) so bo
 - Gated placeholders say what unlocks them ("Run the stampede to see what happens ↑"). NextHint reads "Next: <title> ↓". The auto-advance toast reads "Jumped to your result · Back to <chapter>".
 - Sidebar groups: Listen, Experiment, Under the hood. Tab bar labels: Home, Devices, Stress, Simulation, More.
 - Scroll never drives the user: native scroll always wins; every scrubbed step is also reachable by button and keyboard (Alt+Up/Down, rail, Next). Controls never live inside a scrubbed scene.
-- Motion decision: our own scroll bus + a paused anime timeline (`seek`) is used, not `onScroll`. The route wrapper animates with a CSS keyframe (fill `backwards`), never anime.js, so it cannot leave a transform behind.
+- Motion decision: a custom scroll bus + a paused anime timeline (`seek`) is used, not `onScroll`. The route wrapper animates with a CSS keyframe (fill `backwards`), never anime.js, so it cannot leave a transform behind.
 - Sliders: the Watermelon Adaptive Slider, restyled (cyan → violet → coral fill, glowing orb thumb, animated digits).

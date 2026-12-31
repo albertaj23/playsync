@@ -146,7 +146,7 @@ export async function runLostUpdateExperiment(req: LostUpdateParams & { trials: 
 | `LOCKED` | `withRetry(withTx(conn,'READ COMMITTED', …))`: `SELECT play_count … FOR UPDATE` → sleep → `UPDATE … SET play_count = ?` | `READ COMMITTED` | exactly N, serialized (slow: ≈ N × delay) |
 | `CAS` | loop: `SELECT play_count` → sleep → `UPDATE song SET play_count = ? WHERE song_id = ? AND play_count = ?`; `affectedRows === 0` → `stats.retries++`, back off 0–5 ms with jitter, retry (cap 500 attempts, then count an error) | `AUTOCOMMIT` | exactly N, retries grow ~N² / 2 |
 
-- `lost = succeeded − finalCount`. This is the precise definition: increments that **reported success** but aren't in the counter. PLAN §8.2 says `N − final`; that is identical when there are no errors, but with ours a CAS worker that gives up counts as an error, not a lost update. Record this clarification in `docs/experiments.md`.
+- `lost = succeeded − finalCount`. This is the precise definition: increments that **reported success** but aren't in the counter. PLAN §8.2 says `N − final`; that is identical when there are no errors, but in this design a CAS worker that gives up counts as an error, not a lost update. Record this clarification in `docs/experiments.md`.
 - Persist each trial to `experiment_run`:
   - `experiment = 'LOST_UPDATE'`, `strategy = variant`, `isolation_level`, `mode = 'NORMAL'`, `concurrency = increments`, `accounts = 1`, `max_streams = 1`, `race_delay_ms`, `granted = succeeded`, `rejected = 0`, `retries`, `deadlocks`, `lock_timeouts = 0`, `errors`, `violations = lost`, latencies, `wall_ms`, `batch_id`, `trial`, `source`.
   - `detail = { finalCount }`.

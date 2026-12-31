@@ -72,7 +72,7 @@ device(device_id, account_id, device_name, device_type, last_seen_at)
 
 This is **lossless**, because the shared attribute `device_id` is a key of `device`, and **dependency-preserving**, because `device_id → account_id` now lives entirely in `device`. The result is in BCNF.
 
-### 4.2 Why we don't decompose
+### 4.2 Why it is not decomposed
 
 The whole project revolves around one per-account predicate:
 
@@ -96,7 +96,7 @@ CONSTRAINT fk_session_device_account FOREIGN KEY (device_id, account_id)
 ```
 
 - **Insertion anomaly prevented.** An insert whose `(device_id, account_id)` pair doesn't exist in `device` fails with `ER_NO_REFERENCED_ROW_2` (1452). The test `rejects a session whose device belongs to a different account` in `server/test/schema.test.ts` shows this.
-- **Update anomaly prevented.** Moving a device to another account (`UPDATE device SET account_id = …`) is rejected by the FK's default `RESTRICT` action while that device has sessions. We could have used `ON UPDATE CASCADE`, which would rewrite history to the new owner. We didn't, because past sessions should stay attributed to the account that actually played them.
+- **Update anomaly prevented.** Moving a device to another account (`UPDATE device SET account_id = …`) is rejected by the FK's default `RESTRICT` action while that device has sessions. `ON UPDATE CASCADE` was an alternative, but it would rewrite history to the new owner. It was rejected because past sessions should stay attributed to the account that actually played them.
 - **Generated column.** FD 3 can't cause an anomaly. InnoDB recomputes `active_account_id` on every write, and it can't be written directly, so the redundant copy can never disagree with its source.
 
 **Conclusion:** `playback_session` is intentionally in 2NF, not 3NF. The redundancy is justified by the access path and locking behaviour the concurrency strategies need, and its only anomaly is closed by a composite foreign key. This is controlled denormalization, not an accident.
@@ -116,7 +116,7 @@ CONSTRAINT fk_session_device_account FOREIGN KEY (device_id, account_id)
 - The log deliberately has **no foreign keys** (er.md §3), so it can't lean on joins to parents that might be deleted later. Storing `account_id` directly keeps it readable after a delete.
 - `ix_event_account_time (account_id, created_at)` serves the per-account timeline without a join.
 
-**1NF note:** `detail` is a JSON column, so it isn't atomic. The database treats it as an opaque payload (the reason for a rejection, holder lists). It is never filtered, joined or grouped on, so no relational query depends on its internal structure. If we ever needed to query a field inside it, that field would be promoted to a proper column.
+**1NF note:** `detail` is a JSON column, so it isn't atomic. The database treats it as an opaque payload (the reason for a rejection, holder lists). It is never filtered, joined or grouped on, so no relational query depends on its internal structure. If a field inside it ever needed to be queried, it would be promoted to a proper column.
 
 ## 6. `experiment_run`
 

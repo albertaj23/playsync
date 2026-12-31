@@ -12,7 +12,7 @@ Success looks like:
 - Errors and rejections read like a friendly person talking, never like a system.
 - Nothing is slower, less accessible or less reliable than today.
 
-## 1. What the two sources give us (researched 2026-09-24)
+## 1. What the two sources provide (researched 2026-09-24)
 
 ### Watermelon UI (https://ui.watermelon.sh)
 - Open-source React catalog: 516 components, **131 animated components**, 189 blocks, 12 dashboards, 1 template, 2 showcases.
@@ -21,7 +21,7 @@ Success looks like:
 - **Dependencies are the catch.** They use `motion` (or `framer-motion`) and `lucide-react`; some also pull `@hugeicons/*`, `react-icons`, `next-themes` (Next.js specific, do not use).
 - The site also offers an MCP server (`https://mcp.watermelon.sh/mcp`: `search`, `get_inspiration`, `get_component`, `compose_page`) for finding components while building.
 
-Most relevant animated components for us: **Copy Confirm** (copy button with confirm morph), **Feedback** (morphing icons for thumbs/reactions), **Feature Tour** (guided tour with blur/shine), **Fluid Tabs / Discrete Tabs / Continuous Tabs** (animated tab bars), **Dock Component** (mobile bottom navigation), **Command Search** (Cmd+K palette), **Dialog Stack** (layered modals, good for the "Play here instead?" prompt), **Card Swipe**, **Gooey Menu**, **Expandable Event Card**, **Floating Input**, **Emoji Spree Choice Chips** (fun choice chips), **Adaptive Slider**, **Expand Details / Disclosure** family, **Alert 1-30** (toasts/banners).
+Most relevant animated components for this project: **Copy Confirm** (copy button with confirm morph), **Feedback** (morphing icons for thumbs/reactions), **Feature Tour** (guided tour with blur/shine), **Fluid Tabs / Discrete Tabs / Continuous Tabs** (animated tab bars), **Dock Component** (mobile bottom navigation), **Command Search** (Cmd+K palette), **Dialog Stack** (layered modals, good for the "Play here instead?" prompt), **Card Swipe**, **Gooey Menu**, **Expandable Event Card**, **Floating Input**, **Emoji Spree Choice Chips** (fun choice chips), **Adaptive Slider**, **Expand Details / Disclosure** family, **Alert 1-30** (toasts/banners).
 
 ### Anime.js (https://animejs.com/documentation), installed as v4.5.0
 The summarised docs page describes the old v3 API (`anime({targets})`). **The project has v4**, which differs: `animate(targets, params)`, named ESM imports. Verified exports in the installed package: `animate, createTimeline, createScope, stagger, onScroll, createSpring/spring, createDraggable, createDrawable, morphTo, createMotionPath, splitText, scrambleText, createAnimatable, createLayout, utils, waapi, eases`. Always check `node_modules/animejs/dist` types rather than blog snippets. (This bit us once already: two `DeviceCard` calls used the v3 form and broke the build.)
@@ -32,8 +32,8 @@ Best fits: page entrances and staggered lists (`animate` + `stagger`), sequenced
 
 | # | Decision | Why |
 |---|---|---|
-| D1 | **Role split.** anime.js owns *choreography* (page/section entrances, stagger, timelines, counters, SVG, celebrations). `motion` (Watermelon's dependency) owns *component-internal interaction* (AnimatePresence enter/exit, layout/shared-element, hover/tap springs) inside the copied Watermelon components only. | Avoids rewriting components we copy, and avoids fighting over the same element. Rule: **one library per element**, never both animating the same node. |
-| D2 | **Copy component source, don't run the shadcn CLI.** Fetch `registry.watermelon.sh/r/<slug>.json`, write to `web/src/components/watermelon/`, adapt. | Components are self-contained; the CLI would add `components.json`, an `@/` alias and `utils` we don't otherwise need. Keep a `web/src/components/watermelon/README.md` listing each source URL and any edits. |
+| D1 | **Role split.** anime.js owns *choreography* (page/section entrances, stagger, timelines, counters, SVG, celebrations). `motion` (Watermelon's dependency) owns *component-internal interaction* (AnimatePresence enter/exit, layout/shared-element, hover/tap springs) inside the copied Watermelon components only. | Avoids rewriting copied components, and avoids fighting over the same element. Rule: **one library per element**, never both animating the same node. |
+| D2 | **Copy component source, don't run the shadcn CLI.** Fetch `registry.watermelon.sh/r/<slug>.json`, write to `web/src/components/watermelon/`, adapt. | Components are self-contained; the CLI would add `components.json`, an `@/` alias and `utils` that are not otherwise needed. Keep a `web/src/components/watermelon/README.md` listing each source URL and any edits. |
 | D3 | **Icons: `lucide-react` only.** Replace any `@hugeicons/*` / `react-icons` imports while copying. Never add `next-themes`. | One small icon set; less bundle. |
 | D4 | **Theme: keep dark as default but make it warm, plus a light "daylight" theme with a toggle**, instead of the cold zinc/violet. | Formal feel comes largely from the cold near-black palette. Offering light/dark also matches Watermelon's `dark:` variants. |
 | D5 | **Personality without mascots first**: friendly voice, rounded chunky shapes, big type, device "characters" (avatars with names and moods). A mascot is an optional later add-on. | Cheap, cohesive; a mascot is easy to get wrong. |
@@ -57,7 +57,7 @@ Best fits: page entrances and staggered lists (`animate` + `stagger`), sequenced
 
 ### 4.1 Theme tokens (`web/src/index.css`)
 - Define semantic CSS variables (`--surface`, `--surface-raised`, `--ink`, `--ink-soft`, `--accent`, `--good`, `--warn`, `--bad`, `--info`, `--radius`) for **dark** (warm ink: deep plum/charcoal, not blue-black) and **light** ("daylight": cream background, white cards).
-- Add the Tailwind v4 variant so Watermelon's `dark:` classes work with our toggle: `@custom-variant dark (&:where(.dark, .dark *));` and put `class="dark"` (or none) on `<html>` from a small `useTheme` hook that persists to `localStorage` (wrapped in try/catch) and follows `prefers-color-scheme` on first visit.
+- Add the Tailwind v4 variant so Watermelon's `dark:` classes work with the app's toggle: `@custom-variant dark (&:where(.dark, .dark *));` and put `class="dark"` (or none) on `<html>` from a small `useTheme` hook that persists to `localStorage` (wrapped in try/catch) and follows `prefers-color-scheme` on first visit.
 - Playful accent set: **watermelon coral** `#ff5c7a`, **mint** `#34d399`, **sunny** `#fbbf24`, **sky** `#38bdf8`, **grape** `#8b5cf6`. Semantic mapping: playing/success = mint, moved/info = sky, rejected/warn = sunny, over-limit/error = coral. Keep AA contrast for text (check with a contrast script, see §7).
 - Keep the existing remap of the old `stone` scale until the nerd pages are migrated (deviation 27); once they use semantic tokens, delete it.
 - Fonts: keep Inter for UI and JetBrains Mono for nerds; add a rounded display face for headings only (e.g. **Fredoka** or **Nunito**, via the existing Google Fonts link), used on friendly pages only.
@@ -182,14 +182,14 @@ Browser (desktop 1280 and 375 px, both themes):
 
 | Risk | Mitigation |
 |---|---|
-| Two animation libraries fight over one element | D1 rule: one library per element; Watermelon internals use `motion`, everything we author uses anime.js; code review checklist item |
+| Two animation libraries fight over one element | D1 rule: one library per element; Watermelon internals use `motion`, all project motion uses anime.js; code review checklist item |
 | Bundle growth from `motion` and `lucide-react` | Import icons by name only, lazy routes, bundle guard test |
 | Copied third-party code drifts or has licence terms | Record source URL + date per file; check the repo licence at `github.com/WatermelonCorp/watermelon-platform` and `watermellon-registry` before vendoring more than a handful; keep edits minimal |
 | Playfulness leaking into nerd pages or technical terms into friendly pages | Two-audience rule stays; add a lint-style test that greps friendly pages for banned words (`lease`, `session #`, `HTTP`, `409`, strategy identifiers) |
 | Light theme breaking the recharts colors and SVG fills | Chart colors come from CSS variables read at render; verify each chart in both themes |
 | Tool classifier blocking large component writes | Keep components small; split files; fall back to a Copilot task file (as done before) |
 | anime.js v4 vs. v3 snippets on the web | Only use APIs present in the installed package's types; add a `docs/ui-motion-cheatsheet.md` with verified v4 examples |
-| Another contributor is editing the same web files | Do U0 first and agree on ownership of `ui.tsx`, `index.css`, `App.tsx`; work on a `phase-ui` branch cut from the current branch |
+| Other in-progress work touches the same web files | Do U0 first, since it changes `ui.tsx`, `index.css` and `App.tsx`; work on a `phase-ui` branch cut from the current branch |
 
 ## 9. Open questions for the owner (answers change the plan)
 

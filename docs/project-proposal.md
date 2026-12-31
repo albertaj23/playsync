@@ -7,13 +7,13 @@
 | **Date** | 25 September 2026 |
 | **Repository** | `playsync/` (MySQL 8.4 + Node.js + React) |
 
-### Contributors
+### Author
 
-| S. No. | Reg. No. | Name |
-|---|---|---|
-| 1 | 24BCE0043 | Akshat Raj |
-| 2 | 24BCE2878 | Mohit Kumar |
-| 3 | 24BCE2877 | Vishal Vivek |
+| Reg. No. | Name |
+|---|---|
+| 24BCE0043 | Akshat Raj |
+
+This is an individual project.
 
 ---
 

@@ -6,7 +6,7 @@ Everything here is free and local: MySQL Community (Docker), Node.js, React, ope
 
 ---
 
-## 1. What we are building and why
+## 1. What is being built and why
 
 **Motivating observation (not a claim about Apple):** a streaming app notices when the same account starts playback on a second device. Apple's public documentation says accounts have device and simultaneous-stream limits but does not describe the internal mechanism, so the project never claims "this is how Apple does it."
 

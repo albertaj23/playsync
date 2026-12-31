@@ -15,7 +15,7 @@ This phase changes **only the web client**: navigation, layout, sequencing, moti
 | N4 | Stress test as two stories (`?exp=count`), data-true dots, auto-advance | ✅ done |
 | N5 | Simulation re-layout + M3 content (feed, timeline, verdict, compare, repair, breach meter, live action bar) | ✅ done |
 | N6 | Scroll-aware chrome (I5), header morph (I10), ambient layer (I7), nerds sticky tabs; I8 evaluated and ruled out; **I12 focus mode and I4 view transitions: see the final section** | ✅ done (I4/I12 behind flags) |
-| N7 | QA + docs | ✅ docs; automated checks green; a full manual browser checklist was performed by the project owner |
+| N7 | QA + docs | ✅ docs; automated checks green; a full manual browser checklist was completed |
 
 ---
 

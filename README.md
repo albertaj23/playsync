@@ -2,11 +2,11 @@
 
 **Multi-device playback coordination, built as a concurrency-control lab on MySQL/InnoDB.**
 
-> **Five-line summary:** PlaySync models one account playing music across several devices.
-> It makes the stream-limit invariant measurable under real concurrent MySQL transactions.
-> Compare eight protection strategies, inspect locks and deadlocks, and watch a live simulation.
-> The React UI turns database schedules into an explorable control room.
-> Run it locally with Docker, Node 20+, and `npm run dev`.
+PlaySync models one account playing music across several devices, and measures what it takes to keep that account within its stream limit when many devices press Play at once. It compares eight protection strategies on real concurrent MySQL transactions, shows the locks and deadlocks behind them, and runs a live simulated crowd.
+
+**Author:** Akshat Raj. This is an individual project, built for a Database Management Systems course. The proposal is in [docs/project-proposal.md](docs/project-proposal.md).
+
+**Frontend preview:** <https://albertaj23.github.io/playsync/>. It hosts the interface only; playback, experiments and the simulation need the API and database, so [run it locally](#3-quick-start) for the full app.
 
 ![PlaySync simulation](docs/simulation.gif)
 
@@ -24,11 +24,11 @@ Harshest stream-limit cell: 64 concurrent claims, 1 account, 20 ms race delay, 1
 | OPTIMISTIC | 0 | **52.29 ms** | **1188.8 rps** |
 | CONSTRAINT | 0 | 55.44 ms | 943.91 rps |
 
-A tiny music app: one account, several devices (MacBook, iPhone, iPad, Browser), and a per-account limit on how many may play at once. Underneath the friendly UI it is a laboratory. It protects one database invariant, measures how six different concurrency-control strategies protect (or fail to protect) it, and lets you watch the machinery work: a lock table, a wait-for graph, deadlocks, rollbacks, and a live simulated crowd.
+A tiny music app: one account, several devices (MacBook, iPhone, iPad, Browser), and a per-account limit on how many may play at once. Underneath the friendly UI it is a laboratory. It protects one database invariant, measures how eight concurrency-control strategies (six core, two stretch) protect or fail to protect it, and lets you watch the machinery work: a lock table, a wait-for graph, deadlocks, rollbacks, and a live simulated crowd.
 
 Everything runs locally and for free: MySQL 8.4 in Docker, Node 20+, React. There is **no authentication** (you pick an account by username; login is out of scope) and no paid service, API key or telemetry.
 
-> This README is the overview and carries the report material (sections 5, 8 and 13). The detailed documents live in `docs/`: [PLAN.md](docs/PLAN.md) (original spec), [er.md](docs/er.md), [normalization.md](docs/normalization.md), [concurrency.md](docs/concurrency.md), [experiments.md](docs/experiments.md), [syllabus-map.md](docs/syllabus-map.md), [simulation.md](docs/simulation.md), [ui-voice.md](docs/ui-voice.md), and the phase plans in [docs/implementation/](docs/implementation/).
+> This README is the overview and carries the report material (sections 5, 8 and 13). The detailed documents live in `docs/`: [PLAN.md](docs/PLAN.md) (original spec), [er.md](docs/er.md), [normalization.md](docs/normalization.md), [concurrency.md](docs/concurrency.md), [experiments.md](docs/experiments.md), [syllabus-map.md](docs/syllabus-map.md), [project-proposal.md](docs/project-proposal.md), [simulation.md](docs/simulation.md), [ui-voice.md](docs/ui-voice.md), and the phase plans in [docs/implementation/](docs/implementation/).
 
 ---
 
@@ -112,7 +112,7 @@ npm run db:up            # MySQL 8.4 (host port 3307; applies db/schema.sql + db
 npm run dev              # API on :4000, web UI on :5173 (both bound to the LAN)
 ```
 
-Open **http://localhost:5173**.
+Open **http://localhost:5173/playsync/**.
 
 MySQL is published on host port **3307** (`DB_PORT` in `.env`) so it doesn't collide with a local MySQL on 3306; the same variable drives `docker-compose.yml` and the server.
 
@@ -121,7 +121,7 @@ MySQL is published on host port **3307** (`DB_PORT` in `.env`) so it doesn't col
 | Script | What it does |
 |---|---|
 | `npm run db:up` | Start the MySQL and Redis containers and wait until healthy (schema + seed loaded) |
-| `npm run db:down` | Stop the container (data kept) |
+| `npm run db:down` | Stop the containers (data kept) |
 | `npm run db:reset` | Drop the volume and recreate the DB from `schema.sql` + `seed.sql` (needed after **any** schema change) |
 | `npm run db:shell` | `mysql` client inside the container |
 | `npm run dev` | Server (tsx watch) + web (Vite) together |
@@ -136,7 +136,7 @@ MySQL is published on host port **3307** (`DB_PORT` in `.env`) so it doesn't col
 ### On a real phone
 
 1. Find your Mac's LAN IP: `ipconfig getifaddr en0`
-2. With `npm run dev` running, open `http://<mac-ip>:5173/device?account=brij&device=iPhone` on the phone (same Wi-Fi). The sidebar's **Use your phone** button shows this link with a copy button.
+2. With `npm run dev` running, open `http://<mac-ip>:5173/playsync/device?account=brij&device=iPhone` on the phone (same Wi-Fi). The sidebar's **Use your phone** button has a copyable link, but it currently omits the `/playsync` prefix, so add it by hand.
 3. Allow the macOS firewall prompt for Node. Campus Wi-Fi often isolates clients; if the phone can't connect, use the phone's hotspot and join it from the Mac.
 
 ### Troubleshooting
@@ -268,7 +268,7 @@ Every table has a single surrogate PK, so 2NF reduces to "is there a composite c
 
 **The deliberate 3NF violation in `playback_session`.**
 - *Textbook fix:* drop `account_id` and rely on `device` (lossless and dependency-preserving, BCNF).
-- *Why we don't:* (1) **index-only counting**: `ix_session_account_status_lease` answers the per-account active count with one range scan; a join through `device` is slower; (2) **smaller lock footprint**: under SERIALIZABLE and the CONSTRAINT expire-`UPDATE`, InnoDB locks every index record it scans, and with `account_id` in the index the locked range is exactly one account's slice; (3) **the UNIQUE-index trick needs it**: an index only covers columns of one table; (4) the invariant stays a single-table predicate.
+- *Why it is kept:* (1) **index-only counting**: `ix_session_account_status_lease` answers the per-account active count with one range scan; a join through `device` is slower; (2) **smaller lock footprint**: under SERIALIZABLE and the CONSTRAINT expire-`UPDATE`, InnoDB locks every index record it scans, and with `account_id` in the index the locked range is exactly one account's slice; (3) **the UNIQUE-index trick needs it**: an index only covers columns of one table; (4) the invariant stays a single-table predicate.
 - *Anomaly control:* the composite FK `(device_id, account_id) → device(device_id, account_id)`. An insert with a mismatched pair fails with 1452 (`rejects a session whose device belongs to a different account` in `schema.test.ts`); moving a device to another account is blocked by RESTRICT while it has sessions (no `ON UPDATE CASCADE`, so past sessions stay attributed to who actually played). The generated column is recomputed by InnoDB and can't be written, so it can never disagree with its source.
 - *Conclusion:* controlled denormalization, not an accident.
 
@@ -411,7 +411,7 @@ HAVING COUNT(*) > a.max_streams;
 - **H1 — NAIVE and TXN_RR (RC and RR) violate under contention; rate rises with concurrency and delay. Confirmed.** At 64 concurrent claims, 1 account, 20 ms delay all three violate in **100% of trials** with a mean of 63 excess sessions out of 64: every claim after the first is a violation. Snapshot isolation alone doesn't protect a predicate over a set of rows.
 - **H2 — PESSIMISTIC never violates; p95 grows with contention on one account, stays flat spread over 16. Confirmed.** 0% violations everywhere. One account: p95 25.9 ms (c=2) → 97 ms (c=64), claims queue behind the account lock. 16 accounts: 24.98 → 39.63 ms, essentially flat.
 - **H3 — OPTIMISTIC never violates; retries near zero at low contention, sharp growth at high. Confirmed.** At c=64/1 account, mean retries are 63 (one CAS retry per losing claim), yet OPTIMISTIC has the **lowest** p95 of the safe strategies (52.29 ms vs PESSIMISTIC's 95.87 ms) and the highest throughput (1188.8 rps): a failed CAS is cheaper than waiting in a lock queue. OCC pays in wasted work, 2PL in wall-clock waiting.
-- **H4 — SERIALIZABLE never violates but converts conflicts into deadlocks and retries. Confirmed, and severe.** At c=64/1 account: mean retries 309, mean deadlocks 346.8, **378 errors out of 640 claims** (retries exhausted), p95 373 ms (7× PESSIMISTIC), lowest throughput (173 rps): InnoDB makes every read a shared next-key lock, so concurrent inserts into the locked range deadlock.
+- **H4 — SERIALIZABLE never violates but converts conflicts into deadlocks and retries. Confirmed, and severe.** At c=64/1 account: mean retries 309, mean deadlocks 346.8, **378 errors out of 640 claims** (retries exhausted), p95 373 ms (about 4× PESSIMISTIC), lowest throughput (173 rps): InnoDB makes every read a shared next-key lock, so concurrent inserts into the locked range deadlock.
 - **H5 — CONSTRAINT has the lowest overhead but only expresses `max_streams = 1`. Partially confirmed.** Cheap at low/moderate concurrency and on 16 accounts (24.67 ms at c=2), but not the cheapest under high single-account load (55.44 ms vs OPTIMISTIC 52.29), and on 16 accounts it degrades sharply at c=32/64 (66 → 282 ms), consistent with its documented lock-order deviation (session before account) producing claim/reaper-style deadlocks. The `max_streams = 1` limit is enforced by `RaceParamError` and the `MAX_STREAMS_UNSUPPORTED` guard.
 - **H6 — Removing the composite index increases the lock footprint and makes independent accounts block each other. Confirmed by the index experiment (section 8.4).** With `ix_session_account_status_lease`, one account's expire `UPDATE` holds 5 InnoDB locks and an unrelated account's identical `UPDATE` runs freely; without it the same `UPDATE` holds about 20,600 locks and the other account's `UPDATE` times out. A related effect is visible in the bench too: **SERIALIZABLE gets worse, not better, when the same load is spread over 16 accounts** (p95 364.7 ms at c=32 vs 120.38 ms on one account). `SELECT COUNT(*) WHERE account_id = ?` under SERIALIZABLE takes a shared next-key lock on `ix_session_account_status_lease`, and next-key locks extend into the gap toward the *next* distinct key, so one account's phantom-protection range abuts and can serialize against a neighbouring account's inserts on the same physical index. Don't "fix" it by changing the query.
 
@@ -511,7 +511,7 @@ Measured with the same harness (10 trials, concurrency 64, `max_streams` 1, 20 m
 
 ### 8.6 The Theory tab: precedence graphs and timestamp ordering
 
-Stats for nerds → **Theory** (pure TypeScript in `web/src/lib/theory/`, 7 unit tests). Type a schedule such as `R1(P) R2(P) W1(P) W2(P)`. It draws the **precedence graph** (edge Ti → Tj when an operation of Ti conflicts with a later one of Tj: same item, different transactions, at least one write), reports whether the schedule is conflict-serializable (and an equivalent serial order, or the cycle, highlighted in red), and simulates **basic timestamp ordering** and **timestamp ordering with the Thomas write rule** step by step (TS(Ti) = order of first operation; `R_i(x)` aborts if `TS(i) < WTS(x)`; `W_i(x)` aborts if `TS(i) < RTS(x)` and, if `TS(i) < WTS(x)`, aborts (basic) or is *ignored as obsolete* (Thomas)). The presets include our own NAIVE write-skew race (a two-node cycle), a lost update, a serializable schedule, and a Thomas-rule example. It is a **simulation**: InnoDB uses locking and MVCC, not timestamp ordering.
+Stats for nerds → **Theory** (pure TypeScript in `web/src/lib/theory/`, 7 unit tests). Type a schedule such as `R1(P) R2(P) W1(P) W2(P)`. It draws the **precedence graph** (edge Ti → Tj when an operation of Ti conflicts with a later one of Tj: same item, different transactions, at least one write), reports whether the schedule is conflict-serializable (and an equivalent serial order, or the cycle, highlighted in red), and simulates **basic timestamp ordering** and **timestamp ordering with the Thomas write rule** step by step (TS(Ti) = order of first operation; `R_i(x)` aborts if `TS(i) < WTS(x)`; `W_i(x)` aborts if `TS(i) < RTS(x)` and, if `TS(i) < WTS(x)`, aborts (basic) or is *ignored as obsolete* (Thomas)). The presets include PlaySync's own NAIVE write-skew race (a two-node cycle), a lost update, a serializable schedule, and a Thomas-rule example. It is a **simulation**: InnoDB uses locking and MVCC, not timestamp ordering.
 
 Any single `/lab/*` or Stress-test click also writes to `experiment_run`, so Stats for nerds → Experiment runs can chart and filter every trial ever run, including simulations (`source = SIM`).
 
@@ -544,7 +544,7 @@ The stepper uses accounts `step_a` and `step_b`, reset before each load. The lea
 
 ## 10. The Simulation Control Room
 
-`/sim` runs a crowd of virtual listeners against the real database and lets you change conditions while it runs. **Every press of Play is a real transaction** through `executeClaim` and the six strategies; nothing is faked on the client. Every violation shown comes from a live SQL query, not client counters.
+`/sim` runs a crowd of virtual listeners against the real database and lets you change conditions while it runs. **Every press of Play is a real transaction** through `executeClaim` and one of the eight strategies; nothing is faked on the client. Every violation shown comes from a live SQL query, not client counters.
 
 ### 10.1 How a run works
 
@@ -559,7 +559,7 @@ The stepper uses accounts `step_a` and `step_b`, reset before each load. The lea
 
 | Friendly label | Field | Range | Live? |
 |---|---|---|---|
-| Protection | `strategy` | 6 strategies | **live** |
+| Protection | `strategy` | 8 strategies | **live** |
 | Screens allowed per household | `maxStreams` | 1–4 | no |
 | Households / Devices per household | `accounts` / `devicesPerAccount` | 1–16 / 2–64 | no |
 | How people press Play | `arrival` | BURST, STEADY, RUSH | no |
@@ -573,7 +573,7 @@ The stepper uses accounts `step_a` and `step_b`, reset before each load. The lea
 | Isolation (TXN_RR only) | `isolation` | RC / RR | no |
 | Run length, listening time | `durationSec`, `listenMin/MaxSec` | 10–180 s, 3–30 s | no |
 
-The UI explains the two delays: *server hesitation* holds the transaction open and widens the race window (unsafe methods break); *network lag* only slows listeners (hurts experience, never correctness). Friendly strategy names: No protection, Transaction/no locks, Strictest isolation, Lock then check, Check then retry on conflict, Reserve a numbered slot.
+The UI explains the two delays: *server hesitation* holds the transaction open and widens the race window (unsafe methods break); *network lag* only slows listeners (hurts experience, never correctness). Friendly strategy names: No protection, Transaction/no locks, Strictest isolation, Lock then check, Check then retry on conflict, Reserve a numbered slot, Database watchdog (trigger), Key-value gatekeeper (Redis).
 
 **Presets:** *Break it* (NAIVE, BURST, 1×32, limit 1, 20 ms hesitation), *Family fight* (PESSIMISTIC, STEADY, 4 devices, TAKEOVER), *Release-night rush* (OPTIMISTIC, RUSH, 16×32, limit 2), *Flaky Wi-Fi* (PESSIMISTIC, 30% offline, 8 s lease), *Crash mid-play* (PESSIMISTIC, 15% crash), *Strict but slow* (SERIALIZABLE, BURST, 16×32).
 
@@ -641,11 +641,11 @@ Friendly pages are **stories** built from chapters:
 
 ### 11.3 Design system, motion and theme
 
-- **Themes:** light ("daylight", cream and white cards) and dark (warm plum), a sun/moon toggle, system preference on first visit (persisted). Tokens live in `web/src/index.css`. In our own files use the `stone-*` scale (themed via CSS variables), `fg/N` overlays and `violet-*` (= the brand **watermelon coral**); never `bg-white/N`, `text-white` or Tailwind `zinc-*` (Watermelon files keep their own `dark:` variants). Emerald = playing/success, rose = failure, amber = warning, sky = offline/moved.
+- **Themes:** light ("daylight", cream and white cards) and dark (warm plum), a sun/moon toggle, system preference on first visit (persisted). Tokens live in `web/src/index.css`. In project files use the `stone-*` scale (themed via CSS variables), `fg/N` overlays and `violet-*` (= the brand **watermelon coral**); never `bg-white/N`, `text-white` or Tailwind `zinc-*` (Watermelon files keep their own `dark:` variants). Emerald = playing/success, rose = failure, amber = warning, sky = offline/moved.
 - **Typography:** Fredoka (rounded display, friendly pages), Inter (UI), JetBrains Mono (Stats for nerds).
 - **Mascot:** **Melo** the watermelon slice (moods: happy, cheering, worried, sleepy, surprised) appears in the header/sidebar, on Home, in loading states and in verdicts. Each device is an **avatar** whose face reflects its state (playing, paused, waiting, moved, napping/offline, stopped). Confetti bursts the first time playback starts.
 - **The geometric vocabulary** (`components/geo/pieces.tsx`): Slice (the account/Melo), DeviceShape (laptop, phone, tablet, browser circle), Ring (protection held), Crack (broken), Gate (the limit, N openings), Crowd, Counter, Bits, plus 16 px rail glyphs.
-- **Motion rule:** anime.js v4 (`animate(targets, params)`, `createTimeline`, `stagger`, `splitText`, `utils`) for **everything we author**; the `motion` package **only inside vendored Watermelon components**; never both on one element. Presets in `lib/motion.ts` (`enterUp`, `pop`, `shake`, `countUp`, `celebrate`, `heroText`, `unfold`, `morphDots`, `breathe`) are no-ops under `prefers-reduced-motion`. Content is visible by default (animations only add motion; never inline `opacity: 0`); intros run from-values with a 2.5 s watchdog. The route wrapper uses a CSS keyframe with fill `backwards` (a forwards-filling `transform` animation would keep a containing block alive for `position: fixed` descendants and misplace fixed elements). Overlays use portals.
+- **Motion rule:** anime.js v4 (`animate(targets, params)`, `createTimeline`, `stagger`, `splitText`, `utils`) for **all motion written for this project**; the `motion` package **only inside vendored Watermelon components**; never both on one element. Presets in `lib/motion.ts` (`enterUp`, `pop`, `shake`, `countUp`, `celebrate`, `heroText`, `unfold`, `morphDots`, `breathe`) are no-ops under `prefers-reduced-motion`. Content is visible by default (animations only add motion; never inline `opacity: 0`); intros run from-values with a 2.5 s watchdog. The route wrapper uses a CSS keyframe with fill `backwards` (a forwards-filling `transform` animation would keep a containing block alive for `position: fixed` descendants and misplace fixed elements). Overlays use portals.
 - **Sliders:** every range control in the app uses the Watermelon **Adaptive Slider**, vendored and restyled: a glassy pill track with tick marks, a fill gradient that shifts **cyan → violet → coral** with the value, a glowing orb thumb, animated digits, and the native input kept on top (invisible) for keyboard/touch/screen readers.
 - **Friendly voice:** second person, short sentences, verbs first, no jargon on friendly pages (no lease, session, 409/410, HTTP, strategy identifiers); celebrate small wins; be kind in failures; at most one emoji per message. Examples: "Your music hopped over to iPhone 🎧"; "We lost touch, so we let this spot go"; "Nice! Only 1 screen got in, exactly as allowed 🎉"; "Another experiment is running. Try again in a moment ⏳". Chapter titles are questions or invitations (≤ 5 words); captions ≤ 2 sentences. A guard test fails if jargon appears in string literals of friendly pages.
 - **Vendored Watermelon UI components** (open-source React catalog, https://ui.watermelon.sh; licence reviewed before publication): `command-search` (made controlled, Cmd/Ctrl+K, free-form sections), `feature-tour` (first-visit tour), `copy-confirm`, `adaptive-slider`. Each file's first line records its source and edits. Earlier copies of `fluid-tabs`, `dock`, `dialog-stack` and `feedback` were removed when unused.
@@ -671,7 +671,7 @@ What the server suite covers: schema/seed and the composite FK; every strategy's
 
 **Test conventions.** Tests reset the accounts they use, so they can run while the app is open (but they end any sessions you have playing on `brij`, and wait for any other experiment holding the lab lock). Concurrency tests pre-acquire connections from `labPool` and release them through a barrier. Anything that toggles the unique index puts it back in `afterAll`. **Source guard tests** (web) fail if the page wrapper is animated with `enterUp`, if geometric scenes start hidden via `utils.set(... opacity: 0)`, or if friendly pages contain jargon in string literals.
 
-What was verified by hand in the browser at various points: all eight Stepper scenarios through the real UI; the Devices handoff (Play here instead → the other device stops), Stress test compare (2 broken, 4 protected) and lost-update compare; Simulation "Break it" → 32 / 1 screens → live switch → Repair → 1 / 1, heatmap mode at 512 devices, the database overlay; an automated 375 px / desktop overflow sweep over all routes; both themes. Later scroll/animation visuals were checked by the project owner in their own browser.
+What was verified by hand in the browser at various points: all eight Stepper scenarios through the real UI; the Devices handoff (Play here instead → the other device stops), Stress test compare (2 broken, 4 protected) and lost-update compare; Simulation "Break it" → 32 / 1 screens → live switch → Repair → 1 / 1, heatmap mode at 512 devices, the database overlay; an automated 375 px / desktop overflow sweep over all routes; both themes. Later scroll and animation visuals were also checked by hand in the browser.
 
 ---
 
@@ -683,7 +683,7 @@ What was verified by hand in the browser at various points: all eight Stepper sc
 2. **Zombie device.** Play on MacBook, expand it and press **Go offline**, take over from iPad, wait ~6 s, then **Back online**. It learns the news only now (its late heartbeat is refused) and says the music moved while it was offline.
 3. **Lease expiry.** Play on a device, press Go offline and wait 20 s. The server lets the stream go (the reaper marks it EXPIRED within ~2 s of the lease lapsing); Back online says it was offline too long. The lease is never revived.
 4. **Proof.** Open Stats for nerds in a second tab while you do the above: every click shows in the Action trace, and Checks re-verifies the database after each one (use "Send duplicate request" to see idempotency).
-5. **Write skew.** In Stress test → *Pressing Play together*, keep the defaults and **Race them all**. "No protection" and "Basic grouping" (NAIVE, TXN_RR) let ~30 screens play on a 1-screen account; the other four hold the limit. Stats for nerds → Experiment runs shows what each paid in retries, deadlocks and latency.
+5. **Write skew.** In Stress test → *Pressing Play together*, keep the defaults and **Race them all**. "No protection" and "Basic grouping" (NAIVE, TXN_RR) let ~30 screens play on a 1-screen account. The other four core methods and the Redis ticket booth hold the limit; the database watchdog (TRIGGER) usually does, but can occasionally let one through. Stats for nerds → Experiment runs shows what each paid in retries, deadlocks and latency.
 6. **Lost update.** Switch to *Counting plays* (`/stress?exp=count`) and **Race them all**: "Read, then write" loses most plays; the other three land on exactly N.
 
 Switching the live strategy to NAIVE or TXN_RR (Stats for nerds → Live state) makes the live app unsafe too, intentionally. Stats for nerds → **Stepper** shows *why* statement by statement (start with "Locking too late at REPEATABLE READ"); **Lab** gives full control over both experiments; `npm run bench` runs the whole matrix.
@@ -707,7 +707,7 @@ Switching the live strategy to NAIVE or TXN_RR (Stats for nerds → Live state) 
 | M2 ER / EER, mapping | section 5.2–5.3: DEVICE specialization, session as a reified relationship, events as aggregation |
 | M3 FDs, normalization, BCNF | section 5.4 and the deliberate 3NF violation |
 | M4 indexing, B+ tree, optimization | the composite index, `EXPLAIN` / `EXPLAIN ANALYZE`, and the **index experiment** (section 8.4: 5 vs ~20,600 locks); the active-count query in relational algebra (σ over `account_id, status, lease_expires_at`, γ COUNT); the SERIALIZABLE-with-more-accounts finding |
-| M5 transactions, ACID, schedules, serializability | Race runner, Stepper schedules, the NAIVE schedule as a precedence-graph cycle (section 6.5; there is no interactive graph builder) |
+| M5 transactions, ACID, schedules, serializability | Race runner, Stepper schedules, the NAIVE schedule as a precedence-graph cycle (section 6.5), and the interactive precedence-graph checker in the Theory tab (section 8.6) |
 | M5 recovery | fault-injection rollback, KILL_RECOVERY (undo log); InnoDB redo/undo as immediate update with WAL vs deferred update and shadow paging (discussion) |
 | M6 lost update | the play-counter experiment |
 | M6 lock-based protocols, 2PL, compatibility | PESSIMISTIC (strict 2PL: locks held until commit), S/X/IX in the lock inspector |
@@ -720,22 +720,22 @@ Switching the live strategy to NAIVE or TXN_RR (Stats for nerds → Live state) 
 
 ## 14. How it was built
 
-The project was built phase by phase from an original plan, stopping for review after each. Each branch is cut from the previous phase's branch; nothing past Phase 1 was merged into `main`.
+The project was built phase by phase from an original plan, stopping for review after each. Each branch was cut from the previous phase's branch, and all of them are now merged into `main`.
 
-| Phase | What | State | Branch / commit |
+| Phase | What | State | Commit |
 |---|---|---|---|
-| 0 | Scaffold (workspaces, TS, docker-compose, scripts, health endpoint) | committed | `main` |
-| 1 | Schema, seed, ER + normalization docs | committed | `main` |
-| 2 | Six strategies, playback service, REST API, tests | committed | `phase-2` (`fe81e7c`) |
-| 3 | Real-time sync, lease reaper, friendly UI + Stats for nerds | committed | `phase-3` (`0e12c93`) |
-| 4 | Concurrency Lab: trials, persistence, lost update, CLI bench, Lab and Experiment-runs tabs | committed | `phase-4` (`26a2125`) |
-| 5 | Transaction Stepper | committed | `phase-5` (`6a217c7`) |
-| UI | Light/dark redesign, Melo, device avatars, anime.js presets, Watermelon components, race track, ask sheet, count-ups, toasts, voice guide | committed | `phase-ui` (`ce5af0d`, `1425036`) |
-| 5.5 | Simulation Control Room (M1 server engine and 13 tests, M2 page, M3 feed/timeline/summary/compare/repair, M4 overlay/heatmap/docs) | published | `main` |
-| NAV | Sidebar shell, story framework, Home/Devices/Stress/Simulation as stories, geometric scenes, scroll-aware chrome, sticky Nerds tabs | published | `main` |
-| — | Adaptive neon sliders across the app; this README | published | `main` |
-| 6 | Index experiment (Stats for nerds → Index, 2 tests), the concurrency analysis (section 6.5) and the syllabus map (13.3), folded into this README instead of separate files | published | `main` |
-| 7 | Stretch: TRIGGER strategy, REDIS_LEASE strategy (Redis in docker-compose), timestamp-ordering simulator and precedence-graph builder (Theory tab) | published (5 server + 7 web tests) | `main` |
+| 0 | Scaffold (workspaces, TS, docker-compose, scripts, health endpoint) | published | `87e7035` |
+| 1 | Schema, seed, ER + normalization docs | published | `87e7035` |
+| 2 | Six strategies, playback service, REST API, tests | published | `53c72cb`, `4f31a3b` |
+| 3 | Real-time sync, lease reaper, friendly UI + Stats for nerds | published | `219b739` |
+| 4 | Concurrency Lab: trials, persistence, lost update, CLI bench, Lab and Experiment-runs tabs | published | `d6e634f` |
+| 5 | Transaction Stepper | published | `a146219` |
+| UI | Light/dark redesign, Melo, device avatars, anime.js presets, Watermelon components, race track, ask sheet, count-ups, toasts, voice guide | published | `e10ce88`, `339f067` |
+| 5.5 | Simulation Control Room (M1 server engine and 13 tests, M2 page, M3 feed/timeline/summary/compare/repair, M4 overlay/heatmap/docs) | published | `d995f39` |
+| NAV | Sidebar shell, story framework, Home/Devices/Stress/Simulation as stories, geometric scenes, scroll-aware chrome, sticky Nerds tabs | published | `d995f39` |
+| — | Adaptive neon sliders across the app; this README | published | `d995f39` |
+| 6 | Index experiment (Stats for nerds → Index, 2 tests), the concurrency analysis (section 6.5) and the syllabus map (13.3), summarised here and detailed in `docs/` | published | `d995f39` |
+| 7 | Stretch: TRIGGER strategy, REDIS_LEASE strategy (Redis in docker-compose), timestamp-ordering simulator and precedence-graph builder (Theory tab) | published (5 server + 7 web tests) | `d995f39` |
 
 **Bugs found and fixed along the way (worth knowing because they explain design choices):** gap-lock deadlocks in the device-session helper (fixed with SELECT then UPDATE by PK); Stepper `Load` hanging behind open row locks (`endOpenTransactions` + generation counter + 3 regression tests); the reaper expiring stepper sessions before their invariant panel could show a violation (reaper skips them); the simulation passing an isolation override to every strategy and making SERIALIZABLE violate (now applied to TXN_RR only); device cards stuck at opacity 0 (lazy anime scope, then removal of inline opacity); anime.js v3-style calls breaking the build under v4; fixed-position elements misplaced by a forwards-filling transform animation on the page wrapper.
 
