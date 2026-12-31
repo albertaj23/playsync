@@ -8,6 +8,8 @@ PlaySync models one account playing music across several devices, and measures w
 
 **Frontend preview:** <https://albertaj23.github.io/playsync/>. It hosts the interface only; playback, experiments and the simulation need the API and database, so [run it locally](#3-quick-start) for the full app.
 
+> **Status: coursework demo, not production-ready.** There is no authentication, so on a public deployment anyone could read and change all of its data. See [hosting and production readiness](#hosting-and-production-readiness).
+
 ![PlaySync simulation](docs/simulation.gif)
 
 ### Headline results
@@ -784,6 +786,24 @@ Deliberate departures from the original plan (kept; treat as decisions):
 - Skipping the composite index or the unique-index discipline invalidates experiments; always use `setUniqueIndex` and restore it.
 - **Optional effects behind flags** (`web/src/lib/chrome.ts`): the View-Transitions morph Home → My devices (on, Chromium/Safari 18) and a sidebar-rail focus mode during live simulation runs (on). The sidebar's Simulation item shows a **live** pill while a run is in progress.
 - **Not done:** a real-phone hardware test of the device wall. The project phases and frontend are published on `main`.
+
+### Hosting and production readiness
+
+**PlaySync is not ready for production.** Use only the made-up seed data on any public deployment.
+
+- **No authentication or authorization.** Anyone who can reach the API can read any account's state and audit log, change its settings and end its sessions.
+- **Lab controls are open too.** Any visitor can switch the live strategy (including to the unsafe ones), start simulations and benchmarks, and kill the Stepper's transactions. There is no rate limiting, and CORS accepts every origin.
+- **Development credentials.** The defaults are `root` / `root`, and the server connects as the MySQL root user.
+
+**Where it could run.** GitHub Pages serves static files only, so it can host the interface but not the app. The full app needs an always-on Node process (WebSockets, the lease reaper and the simulation loop), MySQL 8.4 with enough connections and privileges for the lab, and optionally Redis.
+
+| Platform | Fit |
+|---|---|
+| Railway | Best fit: the Node server, MySQL and Redis can run together in one project |
+| Render | Workable: the Node server fits, but MySQL has to run as its own container with a persistent disk, or elsewhere |
+| Cloudflare Workers | Poor fit without a redesign: the server relies on a long-running process, in-memory state and large pools of dedicated MySQL connections. It could still host the static frontend |
+
+**Needed before a hosted demo:** serve the frontend and API from one origin (the client calls `/api` and `/socket.io` on its own host), load `db/schema.sql` and `db/seed.sql`, set non-default credentials, and put the whole site behind a login or access gate. Run a single server instance, because presence, the Stepper and the simulation live in memory.
 
 ---
 
